@@ -35,10 +35,10 @@ public class TppDTO {
     @NotBlank(message = "Business name must not be blank")
     private String businessName;
 
-    @Pattern(regexp = "^(https?|ftp)://[^ /$.?#].[^ ]*$", message = "Message URL must be a valid URL")
+    @Pattern(regexp = "^https?://[^ /$.?#].[^ ]*$", message = "Message URL must be a valid URL")
     private String messageUrl;
 
-    @Pattern(regexp = "^(https?|ftp)://[^ /$.?#].[^ ]*$", message = "Authentication URL must be a valid URL")
+    @Pattern(regexp = "^https?://[^ /$.?#].[^ ]*$", message = "Authentication URL must be a valid URL")
     private String authenticationUrl;
 
     @NotNull(message = "Authentication type must not be null")
