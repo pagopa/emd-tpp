@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.10.4](https://github.com/pagopa/emd-tpp/compare/v1.10.3...v1.10.4) (2026-12-09)
+
+
+### Bug Fixes
+
+* [MMC-1521] Removed ftp from regex of urls ([#161](https://github.com/pagopa/emd-tpp/issues/161)) ([476d0c1](https://github.com/pagopa/emd-tpp/commit/476d0c1c1b0d4f238116b7e9ece2ea8c19c1973a))
+
 ## [1.10.3](https://github.com/pagopa/emd-tpp/compare/v1.10.2...v1.10.3) (2026-11-24)
 
 
