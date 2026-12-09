@@ -31,6 +31,16 @@ public interface TppController {
     Mono<ResponseEntity<List<TppDTO>>> filterEnabledList(@Valid @RequestBody TppIdList tppIdList);
 
     /**
+     * Resolves multiple TPP identifiers and returns only the fields required for payment enrichment.
+     * Duplicate IDs are collapsed at their first occurrence; missing IDs are listed separately.
+     * Requires {@code X-API-Version: 1}.
+     */
+    @PostMapping("/batch")
+    Mono<ResponseEntity<TppBatchResponseDTO>> getTppsBatch(
+            @RequestHeader(name = "X-API-Version", required = false) String apiVersion,
+            @Valid @RequestBody TppBatchRequestDTO request);
+
+    /**
      * Update the state of an existing TPP.
      *
      * @param tppUpdateState to update
@@ -81,7 +91,7 @@ public interface TppController {
      *          the updated {@link TppDTOWithoutTokenSection} if successful
      */
     @PatchMapping("/{tppId}")
-    Mono<ResponseEntity<TppDTOWithoutTokenSection>> patchTppDetails(@Valid @PathVariable String tppId, @RequestBody TppDTOPatch tppDTOPatch);
+    Mono<ResponseEntity<TppDTOWithoutTokenSection>> patchTppDetails(@Valid @PathVariable String tppId, @Valid @RequestBody TppDTOPatch tppDTOPatch);
 
     /**
      * Update TokenSection of a specific TPP
@@ -123,6 +133,15 @@ public interface TppController {
      */
     @GetMapping("/entityId/{entityId}")
     Mono<ResponseEntity<TppDTOWithoutTokenSection>> getTppByEntityId(@Valid @PathVariable String entityId);
+
+    /**
+     * Get the complete TPP, including its token section, by entity ID.
+     * Requires {@code X-API-Version: 1}.
+     */
+    @GetMapping("/entityId/{entityId}/full")
+    Mono<ResponseEntity<TppDTO>> getFullTppByEntityId(
+            @RequestHeader(name = "X-API-Version", required = false) String apiVersion,
+            @Valid @PathVariable String entityId);
 
     /**
      * Search TPPs by exact {@code entityId} or partial (case-insensitive) {@code businessName},
@@ -235,4 +254,5 @@ public interface TppController {
      */
     @GetMapping("/{tppId}/network/connection/test")
     Mono<ResponseEntity<TppConnectionResponseDTO>> testAuthConnection(@PathVariable String tppId);
+
 }

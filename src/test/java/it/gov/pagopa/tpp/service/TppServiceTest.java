@@ -19,8 +19,10 @@ import it.gov.pagopa.tpp.model.mapper.TppDTOToObjectMapper;
 import it.gov.pagopa.tpp.repository.TppRepository;
 import it.gov.pagopa.tpp.service.keyvault.AzureKeyService;
 import java.util.ArrayList;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -33,6 +35,7 @@ import java.util.List;
 import java.util.Map;
 
 import static it.gov.pagopa.tpp.utils.TestUtils.*;
+import static it.gov.pagopa.tpp.utils.TestUtils.getMockTppDto;
 import static org.mockito.ArgumentMatchers.*;
 
 @SpringBootTest(classes = {
@@ -94,10 +97,7 @@ class TppServiceTest {
             dto.setBusinessName(tpp.getBusinessName());
             dto.setMessageUrl(tpp.getMessageUrl());
             dto.setAuthenticationUrl(tpp.getAuthenticationUrl());
-            dto.setIdPsp(tpp.getIdPsp());
-            dto.setLegalAddress(tpp.getLegalAddress());
             dto.setAuthenticationType(tpp.getAuthenticationType());
-            dto.setContact(tpp.getContact());
             dto.setTokenSection(tpp.getTokenSection());
             dto.setPspDenomination(tpp.getPspDenomination());
             dto.setAgentLinks(tpp.getAgentLinks());
@@ -117,10 +117,7 @@ class TppServiceTest {
             dto.setBusinessName(tpp.getBusinessName());
             dto.setMessageUrl(tpp.getMessageUrl());
             dto.setAuthenticationUrl(tpp.getAuthenticationUrl());
-            dto.setIdPsp(tpp.getIdPsp());
-            dto.setLegalAddress(tpp.getLegalAddress());
             dto.setAuthenticationType(tpp.getAuthenticationType());
-            dto.setContact(tpp.getContact());
             dto.setPspDenomination(tpp.getPspDenomination());
             dto.setAgentLinks(tpp.getAgentLinks());
             dto.setMessageTemplate(tpp.getMessageTemplate());
@@ -136,13 +133,10 @@ class TppServiceTest {
                     TppDTOWithoutTokenSection.builder().tppId(tpp.getTppId());
             if (fields.contains("clientId")) builder.clientId(tpp.getClientId());
             if (fields.contains("entityId")) builder.entityId(tpp.getEntityId());
-            if (fields.contains("idPsp")) builder.idPsp(tpp.getIdPsp());
             if (fields.contains("businessName")) builder.businessName(tpp.getBusinessName());
-            if (fields.contains("legalAddress")) builder.legalAddress(tpp.getLegalAddress());
             if (fields.contains("messageUrl")) builder.messageUrl(tpp.getMessageUrl());
             if (fields.contains("authenticationUrl")) builder.authenticationUrl(tpp.getAuthenticationUrl());
             if (fields.contains("authenticationType")) builder.authenticationType(tpp.getAuthenticationType());
-            if (fields.contains("contact")) builder.contact(tpp.getContact());
             if (fields.contains("state")) builder.state(tpp.getState());
             if (fields.contains("creationDate")) builder.creationDate(tpp.getCreationDate());
             if (fields.contains("lastUpdateDate")) builder.lastUpdateDate(tpp.getLastUpdateDate());
@@ -249,13 +243,12 @@ class TppServiceTest {
 
     @Test
     void createTpp_Ok() {
-        TppDTO inputDto = getMockTppDto();
-        Tpp mockTppEntity = getMockTpp();
+        TppDTO inputDto = getMockTppDtoDisabled();
 
         Mockito.when(tppRepository.findByEntityId(any()))
             .thenReturn(Mono.empty());
         Mockito.when(tppRepository.save(any()))
-            .thenReturn(Mono.just(mockTppEntity));
+            .thenAnswer(inv -> Mono.just(inv.getArgument(0)));
         Mockito.when(azureKeyService.createRsaKey(any())).thenReturn(Mono.just(keyVault));
         Mockito.when(azureKeyService.getKey(any())).thenReturn(Mono.just(keyVault));
         Mockito.when(tokenSectionCryptService.keyEncrypt(any(), any())).thenReturn(Mono.just(true));
@@ -265,9 +258,32 @@ class TppServiceTest {
         StepVerifier.create(tppService.createNewTpp(inputDto, inputDto.getTppId()))
             .expectNextMatches(response -> {
                 response.setLastUpdateDate(null);
-                return response.equals(getMockTppDto());
+                return response.equals(inputDto);
             })
             .verifyComplete();
+    }
+
+    @Test
+    void createTpp_stateNull_defaultsToFalse() {
+        TppDTO inputDto = getMockTppDtoDisabled();
+        inputDto.setState(null);
+
+        Mockito.when(tppRepository.findByEntityId(any())).thenReturn(Mono.empty());
+        Mockito.when(tppRepository.save(any()))
+            .thenAnswer(inv -> Mono.just(inv.<Tpp>getArgument(0)));
+        Mockito.when(azureKeyService.createRsaKey(any())).thenReturn(Mono.just(keyVault));
+        Mockito.when(azureKeyService.getKey(any())).thenReturn(Mono.just(keyVault));
+        Mockito.when(tokenSectionCryptService.keyEncrypt(any(), any())).thenReturn(Mono.just(true));
+        Mockito.when(tppMapService.addToMap(any()))
+            .thenReturn(Mono.just(Boolean.TRUE));
+
+        StepVerifier.create(tppService.createNewTpp(inputDto, inputDto.getTppId()))
+            .expectNextCount(1)
+            .verifyComplete();
+
+        ArgumentCaptor<Tpp> captor = ArgumentCaptor.forClass(Tpp.class);
+        Mockito.verify(tppRepository).save(captor.capture());
+        Assertions.assertFalse(captor.getValue().getState());
     }
 
     @Test
@@ -591,9 +607,10 @@ class TppServiceTest {
     void getTppDetailsFromCache_Ok() {
         TppDTOWithoutTokenSection tppDtoNoToken = getMockTppDtoWithoutTokenSection();
         TppDTO tppDto = getMockTppDto();
+        Tpp cachedTpp = getMockTpp();
 
-        Mockito.when(tppMapService.getFromMap(any()))
-            .thenReturn(Mono.just(getMockTpp()));
+        Mockito.when(tppMapService.getAllFromMap(anySet()))
+            .thenReturn(Mono.just(Map.of(cachedTpp.getTppId(), cachedTpp)));
 
         StepVerifier.create(tppService.getTppDetails(tppDtoNoToken.getTppId()))
             .expectNextMatches(result -> result.getTppId().equals(tppDto.getTppId()))
@@ -604,12 +621,13 @@ class TppServiceTest {
     void getTppDetailsFromDB_Ok() {
         TppDTOWithoutTokenSection tppDtoNoToken = getMockTppDtoWithoutTokenSection();
         TppDTO tppDto = getMockTppDto();
+        Tpp dbTpp = getMockTpp();
 
-        Mockito.when(tppRepository.findByTppId(tppDtoNoToken.getTppId()))
-            .thenReturn(Mono.just(getMockTpp()));
+        Mockito.when(tppRepository.findByTppIdIn(List.of(tppDtoNoToken.getTppId())))
+            .thenReturn(Flux.just(dbTpp));
 
-        Mockito.when(tppMapService.getFromMap(any()))
-            .thenReturn(Mono.empty());
+        Mockito.when(tppMapService.getAllFromMap(anySet()))
+            .thenReturn(Mono.just(Map.of()));
         Mockito.when(tppMapService.addToMap(any()))
             .thenReturn(Mono.just(Boolean.TRUE));
 
@@ -622,10 +640,10 @@ class TppServiceTest {
     void getTppDetails_TppNotOnboarded() {
         TppDTOWithoutTokenSection tppDtoNoToken = getMockTppDtoWithoutTokenSection();
 
-        Mockito.when(tppRepository.findByTppId(tppDtoNoToken.getTppId()))
-            .thenReturn(Mono.empty());
-        Mockito.when(tppMapService.getFromMap(any()))
-            .thenReturn(Mono.empty());
+        Mockito.when(tppRepository.findByTppIdIn(List.of(tppDtoNoToken.getTppId())))
+            .thenReturn(Flux.empty());
+        Mockito.when(tppMapService.getAllFromMap(anySet()))
+            .thenReturn(Mono.just(Map.of()));
 
         StepVerifier.create(tppService.getTppDetails(tppDtoNoToken.getTppId()))
             .expectErrorMatches(throwable ->
@@ -635,29 +653,137 @@ class TppServiceTest {
     }
 
     @Test
+    void getTppsBatch_UsesBulkCacheAndOneDatabaseFallback_PreservesOrderAndMissingIds() {
+        Tpp cachedTpp = getMockTpp("cached", true);
+        cachedTpp.setBusinessName("Cached business");
+        cachedTpp.setEntityId("cached-entity");
+        Tpp dbTpp = getMockTpp("database", true);
+        dbTpp.setBusinessName("Database business");
+        dbTpp.setEntityId("database-entity");
+        List<String> requestedIds = List.of("cached", "database", "missing", "cached");
+
+        Mockito.when(tppMapService.getAllFromMap(anySet()))
+                .thenReturn(Mono.just(Map.of("cached", cachedTpp)));
+        Mockito.when(tppRepository.findByTppIdIn(List.of("database", "missing")))
+                .thenReturn(Flux.just(dbTpp));
+        Mockito.when(tppMapService.addToMap(dbTpp)).thenReturn(Mono.just(true));
+
+        StepVerifier.create(tppService.getTppsBatch(requestedIds))
+                .assertNext(response -> {
+                    Assertions.assertEquals(List.of("cached", "database"), response.getResults().stream()
+                            .map(result -> result.getTppId()).toList());
+                    Assertions.assertEquals(List.of("missing"), response.getMissingTppIds());
+                    Assertions.assertEquals("Cached business", response.getResults().get(0).getBusinessName());
+                    Assertions.assertEquals("database-entity", response.getResults().get(1).getEntityId());
+                })
+                .verifyComplete();
+
+        Mockito.verify(tppMapService).getAllFromMap(argThat(ids -> ids.size() == 3));
+        Mockito.verify(tppRepository).findByTppIdIn(List.of("database", "missing"));
+        Mockito.verify(tppMapService).addToMap(dbTpp);
+        Mockito.verify(tppMapService, Mockito.never()).getFromMap(anyString());
+    }
+
+    @Test
+    void getTppsBatch_RedisFailurePropagatesWithoutQueryingDatabase() {
+        RuntimeException redisFailure = new RuntimeException("Redis unavailable");
+        Mockito.when(tppMapService.getAllFromMap(anySet())).thenReturn(Mono.error(redisFailure));
+
+        StepVerifier.create(tppService.getTppsBatch(List.of("tpp-1")))
+                .expectErrorMatches(error -> error == redisFailure)
+                .verify();
+
+        Mockito.verifyNoInteractions(tppRepository);
+    }
+
+    @Test
+    void getTppsBatch_DatabaseFailurePropagatesWithoutReturningPartialResults() {
+        RuntimeException mongoFailure = new RuntimeException("Mongo unavailable");
+        Mockito.when(tppMapService.getAllFromMap(anySet())).thenReturn(Mono.just(Map.of()));
+        Mockito.when(tppRepository.findByTppIdIn(List.of("tpp-1", "tpp-2")))
+                .thenReturn(Flux.error(mongoFailure));
+
+        StepVerifier.create(tppService.getTppsBatch(List.of("tpp-1", "tpp-2")))
+                .expectErrorMatches(error -> error == mongoFailure)
+                .verify();
+    }
+
+    @Test
     void getTppByEntityId_Ok() {
         TppDTOWithoutTokenSection tppDtoNoToken = getMockTppDtoWithoutTokenSection();
+        String entityId = tppDtoNoToken.getEntityId();
+        Tpp mockTpp = getMockTpp();
 
-        Mockito.when(tppRepository.findByEntityId(tppDtoNoToken.getEntityId()))
-            .thenReturn(Mono.just(getMockTpp()));
+        Mockito.when(tppMapService.getFromMapByEntityId(entityId))
+            .thenReturn(Mono.empty());
+
+        Mockito.when(tppRepository.findByEntityId(entityId))
+            .thenReturn(Mono.just(mockTpp));
+
+        Mockito.when(tppMapService.addToMap(mockTpp))
+            .thenReturn(Mono.just(true));
 
         StepVerifier.create(tppService.getTppByEntityId(tppDtoNoToken.getEntityId()))
             .expectNextCount(1)
             .verifyComplete();
+
+        Mockito.verify(tppMapService).getFromMapByEntityId(entityId);
+        Mockito.verify(tppRepository).findByEntityId(entityId);
+        Mockito.verify(tppMapService).addToMap(mockTpp);
     }
 
     @Test
     void getTppByEntityId_TppNotOnboarded() {
         TppDTOWithoutTokenSection tppDtoNoToken = getMockTppDtoWithoutTokenSection();
+        String entityId = tppDtoNoToken.getEntityId();
 
-        Mockito.when(tppRepository.findByEntityId(tppDtoNoToken.getEntityId()))
+        Mockito.when(tppMapService.getFromMapByEntityId(entityId))
             .thenReturn(Mono.empty());
 
-        StepVerifier.create(tppService.getTppByEntityId(tppDtoNoToken.getEntityId()))
+        Mockito.when(tppRepository.findByEntityId(entityId))
+            .thenReturn(Mono.empty());
+
+        StepVerifier.create(tppService.getTppByEntityId(entityId))
             .expectErrorMatches(throwable ->
                 throwable instanceof ClientExceptionWithBody &&
                     ((ClientExceptionWithBody) throwable).getCode().equals("TPP_NOT_ONBOARDED"))
             .verify();
+            
+        Mockito.verify(tppMapService).getFromMapByEntityId(entityId);
+        Mockito.verify(tppMapService, Mockito.never()).addToMap(Mockito.any());
+    }
+
+    @Test
+    void getFullTppByEntityId_FromCache() {
+        Tpp mockTpp = getMockTpp();
+        Mockito.when(tppMapService.getFromMapByEntityId(mockTpp.getEntityId()))
+                .thenReturn(Mono.just(mockTpp));
+
+        StepVerifier.create(tppService.getFullTppByEntityId(mockTpp.getEntityId()))
+                .expectNextMatches(dto -> dto.getTppId().equals(mockTpp.getTppId())
+                        && dto.getTokenSection() != null)
+                .verifyComplete();
+
+        Mockito.verify(tppRepository, Mockito.never()).findByEntityId(anyString());
+    }
+
+    @Test
+    void getFullTppByEntityId_FromDatabaseDecryptsAndCaches() {
+        Tpp mockTpp = getMockTpp();
+        String entityId = mockTpp.getEntityId();
+        Mockito.when(tppMapService.getFromMapByEntityId(entityId)).thenReturn(Mono.empty());
+        Mockito.when(tppRepository.findByEntityId(entityId)).thenReturn(Mono.just(mockTpp));
+        Mockito.when(tokenSectionCryptService.keyDecrypt(mockTpp.getTokenSection(), mockTpp.getTppId()))
+                .thenReturn(Mono.just(true));
+        Mockito.when(tppMapService.addDecryptedToMap(mockTpp)).thenReturn(Mono.just(true));
+
+        StepVerifier.create(tppService.getFullTppByEntityId(entityId))
+                .expectNextMatches(dto -> dto.getTppId().equals(mockTpp.getTppId())
+                        && dto.getTokenSection() != null)
+                .verifyComplete();
+
+        Mockito.verify(tokenSectionCryptService).keyDecrypt(mockTpp.getTokenSection(), mockTpp.getTppId());
+        Mockito.verify(tppMapService).addDecryptedToMap(mockTpp);
     }
 
     @Test
@@ -728,7 +854,7 @@ class TppServiceTest {
 
         Mockito.when(tppRepository.delete(mockTpp)).thenReturn(Mono.empty());
 
-        Mockito.when(tppMapService.removeFromMap(tppDto.getTppId())).thenReturn(Mono.empty());
+        Mockito.when(tppMapService.removeFromMap(mockTpp)).thenReturn(Mono.empty());
 
         StepVerifier.create(tppService.deleteTpp(tppDto.getTppId()))
             .expectNextCount(1)

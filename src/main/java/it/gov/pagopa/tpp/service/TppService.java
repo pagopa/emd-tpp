@@ -7,6 +7,8 @@ import it.gov.pagopa.tpp.dto.TppDTO;
 import it.gov.pagopa.tpp.dto.TppDTOPatch;
 import it.gov.pagopa.tpp.dto.TppDTOWithoutTokenSection;
 import it.gov.pagopa.tpp.dto.TppSearchResponseDTO;
+import it.gov.pagopa.tpp.dto.TppBatchResponseDTO;
+
 import java.util.Map;
 import reactor.core.publisher.Mono;
 
@@ -49,6 +51,15 @@ public interface TppService {
      * @return a {@link Mono} containing a list of enabled {@link TppDTO} entities
      */
     Mono<List<TppDTO>> filterEnabledList(List<String> tppIdList, String recipientId);
+
+    /**
+     * Resolves TPP identity details for the requested IDs, preserving their first-seen order.
+     * Missing IDs are returned separately; infrastructure failures fail the whole operation.
+     *
+     * @param tppIds unique or repeated TPP identifiers to resolve
+     * @return found TPP identity details and the IDs that were not found
+     */
+    Mono<TppBatchResponseDTO> getTppsBatch(List<String> tppIds);
 
     /**
      * Creates a new TPP entity with the specified configuration.
@@ -128,6 +139,14 @@ public interface TppService {
      * @return a {@link Mono} containing the {@link TppDTOWithoutTokenSection}
      */
     Mono<TppDTOWithoutTokenSection> getTppByEntityId(String entityId);
+
+    /**
+     * Retrieves the complete TPP details, including the decrypted token section, by entity identifier.
+     *
+     * @param entityId the entity identifier
+     * @return a {@link Mono} containing the complete {@link TppDTO}
+     */
+    Mono<TppDTO> getFullTppByEntityId(String entityId);
 
     /**
      * Tests the network connectivity to a specific TPP.
@@ -220,4 +239,5 @@ public interface TppService {
      *         or configuration is missing
      */
     Mono<TppConnectionResponseDTO> testAuthConnection(String tppId);
+
 }

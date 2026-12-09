@@ -2,7 +2,7 @@ package it.gov.pagopa.tpp.dto;
 
 import it.gov.pagopa.tpp.enums.AuthenticationType;
 import it.gov.pagopa.tpp.model.AgentLink;
-import it.gov.pagopa.tpp.model.Contact;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Pattern;
 import java.util.HashMap;
 import java.util.List;
@@ -26,25 +26,19 @@ public class TppDTOPatch {
 
     private String clientId;
 
-    private String idPsp;
-
     private String businessName;
 
-    private String legalAddress;
-
-    @Pattern(regexp = "^(https?|ftp)://[^ /$.?#].[^ ]*$", message = "Message URL must be a valid URL")
+    @Pattern(regexp = "^https?://[^ /$.?#].[^ ]*$", message = "Message URL must be a valid URL")
     private String messageUrl;
 
-    @Pattern(regexp = "^(https?|ftp)://[^ /$.?#].[^ ]*$", message = "Authentication URL must be a valid URL")
+    @Pattern(regexp = "^https?://[^ /$.?#].[^ ]*$", message = "Authentication URL must be a valid URL")
     private String authenticationUrl;
 
     private AuthenticationType authenticationType;
 
-    private Contact contact;
-
     private String pspDenomination;
 
-    private HashMap<String, AgentLink> agentLinks;
+    private HashMap<String, @Valid AgentLink> agentLinks;
 
     private Boolean isPaymentEnabled;
 

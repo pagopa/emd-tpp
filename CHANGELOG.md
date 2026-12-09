@@ -1,5 +1,62 @@
 # Changelog
 
+## [1.10.4](https://github.com/pagopa/emd-tpp/compare/v1.10.3...v1.10.4) (2026-12-09)
+
+
+### Bug Fixes
+
+* [MMC-1521] Removed ftp from regex of urls ([#161](https://github.com/pagopa/emd-tpp/issues/161)) ([476d0c1](https://github.com/pagopa/emd-tpp/commit/476d0c1c1b0d4f238116b7e9ece2ea8c19c1973a))
+
+## [1.10.3](https://github.com/pagopa/emd-tpp/compare/v1.10.2...v1.10.3) (2026-11-24)
+
+
+### Bug Fixes
+
+* [MMC-1477] convert dates to utc ([#160](https://github.com/pagopa/emd-tpp/issues/160)) ([07a8443](https://github.com/pagopa/emd-tpp/commit/07a84438b2881a9ed2d3e015746ba7543983321c))
+
+## [1.10.2](https://github.com/pagopa/emd-tpp/compare/v1.10.1...v1.10.2) (2026-11-17)
+
+
+### Bug Fixes
+
+* [MMC-964] Add handler to fix 500 errors ([#159](https://github.com/pagopa/emd-tpp/issues/159)) ([cc5a4b3](https://github.com/pagopa/emd-tpp/commit/cc5a4b3be935f773bc671b93d6ea3eb292a1891b))
+
+## [1.10.1](https://github.com/pagopa/emd-tpp/compare/v1.10.0...v1.10.1) (2026-11-09)
+
+
+### Bug Fixes
+
+* [MMC-1313] Remove fields ([#153](https://github.com/pagopa/emd-tpp/issues/153)) ([b8dffce](https://github.com/pagopa/emd-tpp/commit/b8dffce34e887282d5f4cd5eb0e4c2fa6daf8dae))
+
+# [1.10.0](https://github.com/pagopa/emd-tpp/compare/v1.9.0...v1.10.0) (2026-11-05)
+
+
+### Features
+
+* [MMC-1361] add full dto get from entity endpoint ([#156](https://github.com/pagopa/emd-tpp/issues/156)) ([f8fc330](https://github.com/pagopa/emd-tpp/commit/f8fc330ef6985f407480cac67f1aca418046a25a))
+
+# [1.9.0](https://github.com/pagopa/emd-tpp/compare/v1.8.2...v1.9.0) (2026-10-15)
+
+
+### Features
+
+* [MMC-1191] get batch tpp info endpoint ([#152](https://github.com/pagopa/emd-tpp/issues/152)) ([711049d](https://github.com/pagopa/emd-tpp/commit/711049de3b6c56dc7925e4cfc5111d82c64f73ab))
+
+## [1.8.2](https://github.com/pagopa/emd-tpp/compare/v1.8.1...v1.8.2) (2026-10-12)
+
+
+### Bug Fixes
+
+* [MMC-843] Removed state hardcoded to true on save of tpp ([#147](https://github.com/pagopa/emd-tpp/issues/147)) ([7b22ce1](https://github.com/pagopa/emd-tpp/commit/7b22ce1e5abcd87744f99ec4970e15a2d5250229))
+
+## [1.8.1](https://github.com/pagopa/emd-tpp/compare/v1.8.0...v1.8.1) (2026-10-07)
+
+
+### Bug Fixes
+
+* MMC-1141 Add continous delivery and javadoc action ([#146](https://github.com/pagopa/emd-tpp/issues/146)) ([3d607ed](https://github.com/pagopa/emd-tpp/commit/3d607ed0563e234f7ae13a36ed8f6673b316c49c))
+* trigger release please ([dfad765](https://github.com/pagopa/emd-tpp/commit/dfad765ca35259baf37d142f9ba81c0dc6156563))
+
 ## [1.8.0](https://github.com/pagopa/emd-tpp/compare/v1.7.0...v1.8.0) (2026-09-01)
 
 

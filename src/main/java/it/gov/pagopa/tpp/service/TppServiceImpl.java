@@ -10,6 +10,8 @@ import it.gov.pagopa.tpp.dto.NetworkResponseDTO;
 import it.gov.pagopa.tpp.dto.TokenSectionDTO;
 import it.gov.pagopa.tpp.dto.TppConnectionResponseDTO;
 import it.gov.pagopa.tpp.dto.TppDTO;
+import it.gov.pagopa.tpp.dto.TppBatchItemDTO;
+import it.gov.pagopa.tpp.dto.TppBatchResponseDTO;
 import it.gov.pagopa.tpp.dto.TppDTOPatch;
 import it.gov.pagopa.tpp.dto.TppDTOWithoutTokenSection;
 import it.gov.pagopa.tpp.dto.TppSearchResponseDTO;
@@ -25,7 +27,10 @@ import it.gov.pagopa.tpp.service.keyvault.AzureKeyService;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.Map;
+import java.util.Objects;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
@@ -36,7 +41,8 @@ import org.springframework.util.MultiValueMap;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -223,6 +229,58 @@ public class TppServiceImpl implements TppService {
     }
 
     /**
+     * Resolves a batch through the shared Redis cache and one MongoDB query for cache misses.
+     * IDs are deduplicated in first-seen order, and infrastructure errors are not converted
+     * into missing-ID results.
+     */
+    @Override
+    public Mono<TppBatchResponseDTO> getTppsBatch(List<String> tppIds) {
+        return Mono.defer(() -> {
+            List<String> orderedIds = new ArrayList<>(new LinkedHashSet<>(tppIds));
+            return getTppsByIds(orderedIds)
+                    .map(foundById -> TppBatchResponseDTO.builder()
+                            .results(orderedIds.stream()
+                                    .map(foundById::get)
+                                    .filter(Objects::nonNull)
+                                    .map(tpp -> new TppBatchItemDTO(
+                                            tpp.getTppId(), tpp.getBusinessName(), tpp.getEntityId()))
+                                    .toList())
+                            .missingTppIds(orderedIds.stream()
+                                    .filter(tppId -> !foundById.containsKey(tppId))
+                                    .toList())
+                            .build());
+        })
+        .doOnError(error -> log.error("[TPP-SERVICE][BATCH] Error retrieving batch of TPPs: {}", error.getMessage()));
+    }
+
+    /**
+     * Shared cache/database lookup used by single and batch TPP detail retrieval.
+     * The cache is queried in one operation; cache misses are loaded from MongoDB together
+     * and then passed through the existing cache-population abstraction.
+     */
+    private Mono<Map<String, Tpp>> getTppsByIds(List<String> tppIds) {
+        Set<String> requestedIds = new LinkedHashSet<>(tppIds);
+        return tppMapService.getAllFromMap(requestedIds)
+                .flatMap(cachedTpps -> {
+                    List<String> cacheMisses = requestedIds.stream()
+                            .filter(tppId -> !cachedTpps.containsKey(tppId))
+                            .toList();
+                    if (cacheMisses.isEmpty()) {
+                        return Mono.just(new LinkedHashMap<>(cachedTpps));
+                    }
+
+                    return tppRepository.findByTppIdIn(cacheMisses)
+                            .concatMap(tpp -> tppMapService.addToMap(tpp).thenReturn(tpp))
+                            .collectMap(Tpp::getTppId)
+                            .map(databaseTpps -> {
+                                Map<String, Tpp> result = new LinkedHashMap<>(cachedTpps);
+                                result.putAll(databaseTpps);
+                                return result;
+                            });
+                });
+    }
+
+    /**
      * Checks the cache for TPP entities corresponding to the provided IDs.
      * 
      * @param tppIdList the list of TPP identifiers to check in cache
@@ -284,12 +342,10 @@ public class TppServiceImpl implements TppService {
         return tppRepository.findByTppId(tppDTOWithoutTokenSection.getTppId())
                 .flatMap(existingTpp -> {
                     log.info("[TPP-SERVICE][UPSERT] TPP with tppId {} already exists. Updating...", existingTpp.getTppId());
-                    existingTpp.setLastUpdateDate(LocalDateTime.now());
+                    existingTpp.setLastUpdateDate(Instant.now().truncatedTo(ChronoUnit.MILLIS));
                     existingTpp.setMessageUrl(tppDTOWithoutTokenSection.getMessageUrl());
                     existingTpp.setAuthenticationUrl(tppDTOWithoutTokenSection.getAuthenticationUrl());
-                    existingTpp.setContact(tppDTOWithoutTokenSection.getContact());
                     existingTpp.setBusinessName(tppDTOWithoutTokenSection.getBusinessName());
-                    existingTpp.setLegalAddress(tppDTOWithoutTokenSection.getLegalAddress());
                     existingTpp.setPspDenomination(tppDTOWithoutTokenSection.getPspDenomination());
                     existingTpp.setAgentLinks(tppDTOWithoutTokenSection.getAgentLinks());
                     existingTpp.setMessageTemplate(tppDTOWithoutTokenSection.getMessageTemplate());
@@ -316,12 +372,10 @@ public class TppServiceImpl implements TppService {
         return tppRepository.findByTppId(tppId)
                 .flatMap(existingTpp -> {
                     log.info("[TPP-SERVICE][PATCH] TPP with tppId {} found. Applying partial update...", existingTpp.getTppId());
-                    existingTpp.setLastUpdateDate(LocalDateTime.now());
+                    existingTpp.setLastUpdateDate(Instant.now().truncatedTo(ChronoUnit.MILLIS));
                     if (tppDTOPatch.getMessageUrl() != null)         existingTpp.setMessageUrl(tppDTOPatch.getMessageUrl());
                     if (tppDTOPatch.getAuthenticationUrl() != null)  existingTpp.setAuthenticationUrl(tppDTOPatch.getAuthenticationUrl());
-                    if (tppDTOPatch.getContact() != null)            existingTpp.setContact(tppDTOPatch.getContact());
                     if (tppDTOPatch.getBusinessName() != null)       existingTpp.setBusinessName(tppDTOPatch.getBusinessName());
-                    if (tppDTOPatch.getLegalAddress() != null)       existingTpp.setLegalAddress(tppDTOPatch.getLegalAddress());
                     if (tppDTOPatch.getPspDenomination() != null)    existingTpp.setPspDenomination(tppDTOPatch.getPspDenomination());
                     if (tppDTOPatch.getAgentLinks() != null)         existingTpp.setAgentLinks(tppDTOPatch.getAgentLinks());
                     if (tppDTOPatch.getMessageTemplate() != null)    existingTpp.setMessageTemplate(tppDTOPatch.getMessageTemplate());
@@ -359,7 +413,7 @@ public class TppServiceImpl implements TppService {
                     return azureKeyService.getKey(tppId)
                             .flatMap(keyVaultKey -> tokenSectionCryptService.keyEncrypt(tokenSection, keyVaultKey))
                             .flatMap(encryptionResult -> {
-                                existingTpp.setLastUpdateDate(LocalDateTime.now());
+                                existingTpp.setLastUpdateDate(Instant.now().truncatedTo(ChronoUnit.MILLIS));
                                 existingTpp.setTokenSection(tokenSection);
 
                                 return tppRepository.save(existingTpp)
@@ -408,8 +462,9 @@ public class TppServiceImpl implements TppService {
                 .flatMap(encryptionResult -> {
                     Tpp tppToSave = mapperToObject.map(tppDTO);
                     tppToSave.setTppId(tppId);
-                    tppToSave.setLastUpdateDate(LocalDateTime.now());
-                    tppToSave.setCreationDate(LocalDateTime.now());
+                    Instant now = Instant.now().truncatedTo(ChronoUnit.MILLIS);
+                    tppToSave.setLastUpdateDate(now);
+                    tppToSave.setCreationDate(now);
                     return tppRepository.save(tppToSave)
                             .flatMap(savedTpp -> tppMapService.addToMap(savedTpp).thenReturn(savedTpp))
                             .doOnSuccess(savedTpp -> log.info("[TPP-SERVICE][UPSERT] Created new TPP with tppId: {}", tppToSave.getTppId()))
@@ -431,7 +486,7 @@ public class TppServiceImpl implements TppService {
                         "Tpp not found during state update process")))
                 .flatMap(tpp -> {
                     tpp.setState(state);
-                    tpp.setLastUpdateDate(LocalDateTime.now());
+                    tpp.setLastUpdateDate(Instant.now().truncatedTo(ChronoUnit.MILLIS));
                     return tppRepository.save(tpp);
                 })
                 .flatMap(savedTpp -> tppMapService.addToMap(savedTpp).thenReturn(savedTpp))
@@ -454,7 +509,7 @@ public class TppServiceImpl implements TppService {
                         "Tpp not found during isPaymentEnabled update process")))
                 .flatMap(tpp -> {
                     tpp.setIsPaymentEnabled(isPaymentEnabled);
-                    tpp.setLastUpdateDate(LocalDateTime.now());
+                    tpp.setLastUpdateDate(Instant.now().truncatedTo(ChronoUnit.MILLIS));
                     return tppRepository.save(tpp);
                 })
                 .flatMap(savedTpp -> tppMapService.addToMap(savedTpp).thenReturn(savedTpp))
@@ -470,17 +525,15 @@ public class TppServiceImpl implements TppService {
     public Mono<TppDTOWithoutTokenSection> getTppDetails(String tppId) {
         log.info("[TPP-SERVICE][GET] Received request to get TPP for tppId: {}", tppId);
 
-        return tppMapService.getFromMap(tppId)
-            .map(tpp -> {
-                log.info("[TPP-SERVICE][GET] Found TPP in MAP for tppId: {}", tppId);
-                return tppWithoutTokenSectionMapperToDTO.map(tpp);
+        return getTppsByIds(List.of(tppId))
+            .flatMap(tpps -> {
+                Tpp tpp = tpps.get(tppId);
+                if (tpp == null) {
+                    return Mono.error(exceptionMap.throwException(
+                            ExceptionName.TPP_NOT_ONBOARDED, ExceptionMessage.TPP_NOT_FOUND));
+                }
+                return Mono.just(tppWithoutTokenSectionMapperToDTO.map(tpp));
             })
-            .switchIfEmpty(Mono.defer(() ->
-                tppRepository.findByTppId(tppId)
-                    .switchIfEmpty(Mono.error(exceptionMap.throwException(ExceptionName.TPP_NOT_ONBOARDED, ExceptionMessage.TPP_NOT_FOUND)))
-                    .flatMap(dbTpp -> tppMapService.addToMap(dbTpp).thenReturn(dbTpp))
-                    .map(tppWithoutTokenSectionMapperToDTO::map)
-            ))
             .doOnSuccess(tppDTO -> log.info("[TPP-SERVICE][GET] Found TPP with tppId: {}", tppDTO.getTppId()))
             .doOnError(error -> log.error("[TPP-SERVICE][GET] Error retrieving TPP for tppId {}: {}", tppId, error.getMessage()));
     }
@@ -499,13 +552,47 @@ public class TppServiceImpl implements TppService {
     @Override
     public Mono<TppDTOWithoutTokenSection> getTppByEntityId(String entityId) {
         log.info("[TPP-SERVICE][GET] Received request to get TPP for entityId: {}",  entityId);
+        
+        return tppMapService.getFromMapByEntityId(entityId)
+            .map(tpp -> {
+                log.info("[TPP-SERVICE][GET] Found TPP in MAP for entityId: {}", entityId);
+                return tppWithoutTokenSectionMapperToDTO.map(tpp);
+            })
+            .switchIfEmpty(Mono.defer(() ->
+                tppRepository.findByEntityId(entityId)
+                    .switchIfEmpty(Mono.error(exceptionMap.throwException(ExceptionName.TPP_NOT_ONBOARDED,
+                        ExceptionMessage.TPP_NOT_FOUND)))
+                    .flatMap(dbTpp -> tppMapService.addToMap(dbTpp).thenReturn(dbTpp))
+                    .map(tppWithoutTokenSectionMapperToDTO::map)
+            ))
+            .doOnSuccess(tppDTO -> log.info("[TPP-SERVICE][GET] Successfully processed TPP with entityId: {}", tppDTO.getEntityId()))
+            .doOnError(error -> log.error("[TPP-SERVICE][GET] Error retrieving TPP for entityId {}: {}", entityId, error.getMessage()));
+    }
 
-        return tppRepository.findByEntityId(entityId)
-                .switchIfEmpty(Mono.error(exceptionMap.throwException(ExceptionName.TPP_NOT_ONBOARDED,
-                    ExceptionMessage.TPP_NOT_FOUND)))
-                .map(tppWithoutTokenSectionMapperToDTO::map)
-                .doOnSuccess(tppDTO -> log.info("[TPP-SERVICE][GET] Found TPP with entityId: {}",tppDTO.getEntityId()))
-                .doOnError(error -> log.error("[TPP-SERVICE][GET] Error retrieving TPP for entityId {}: {}", entityId, error.getMessage()));
+    /**
+     * {@inheritDoc}
+     *
+     * Returns the complete TPP representation. Database results are decrypted before mapping
+     * and cached in decrypted form, matching the cache's existing read model.
+     */
+    @Override
+    public Mono<TppDTO> getFullTppByEntityId(String entityId) {
+        log.info("[TPP-SERVICE][GET-FULL] Received request for entityId: {}", entityId);
+
+        return tppMapService.getFromMapByEntityId(entityId)
+                .map(mapperToDTO::map)
+                .switchIfEmpty(Mono.defer(() ->
+                        tppRepository.findByEntityId(entityId)
+                                .switchIfEmpty(Mono.error(exceptionMap.throwException(
+                                        ExceptionName.TPP_NOT_ONBOARDED, ExceptionMessage.TPP_NOT_FOUND)))
+                                .flatMap(dbTpp -> tokenSectionCryptService
+                                        .keyDecrypt(dbTpp.getTokenSection(), dbTpp.getTppId())
+                                        .flatMap(ignored -> tppMapService.addDecryptedToMap(dbTpp)
+                                                .thenReturn(dbTpp)))
+                                .map(mapperToDTO::map)))
+                .doOnSuccess(tppDTO -> log.info("[TPP-SERVICE][GET-FULL] Successfully processed entityId: {}", entityId))
+                .doOnError(error -> log.error("[TPP-SERVICE][GET-FULL] Error retrieving entityId {}: {}",
+                        entityId, error.getMessage()));
     }
 
     /**
@@ -546,7 +633,7 @@ public class TppServiceImpl implements TppService {
                 .switchIfEmpty(Mono.error(exceptionMap.throwException(ExceptionName.TPP_NOT_ONBOARDED,
                     ExceptionMessage.TPP_NOT_FOUND)))
                 .flatMap(tpp -> tppRepository.delete(tpp)
-                    .then(tppMapService.removeFromMap(tppId))
+                    .then(tppMapService.removeFromMap(tpp))
                     .thenReturn(mapperToDTO.map(tpp))
                 )
                 .doOnSuccess(tokenSectionDTO -> log.info("[TPP-SERVICE][DELETE] Delete TPP for tppId: {}",tppId))
@@ -631,7 +718,7 @@ public class TppServiceImpl implements TppService {
 
           whitelist.add(recipientId);
           tpp.setWhitelistRecipient(whitelist);
-          tpp.setLastUpdateDate(LocalDateTime.now());
+          tpp.setLastUpdateDate(Instant.now().truncatedTo(ChronoUnit.MILLIS));
 
           return tppRepository.save(tpp)
               .flatMap(savedTpp -> tppMapService.addToMap(savedTpp).thenReturn(savedTpp))
@@ -664,7 +751,7 @@ public class TppServiceImpl implements TppService {
 
           whitelist.remove(recipientId);
           tpp.setWhitelistRecipient(whitelist);
-          tpp.setLastUpdateDate(LocalDateTime.now());
+          tpp.setLastUpdateDate(Instant.now().truncatedTo(ChronoUnit.MILLIS));
 
           return tppRepository.save(tpp)
               .flatMap(savedTpp -> tppMapService.addToMap(savedTpp).thenReturn(savedTpp))
@@ -685,7 +772,7 @@ public class TppServiceImpl implements TppService {
         .switchIfEmpty(Mono.error(exceptionMap.throwException(ExceptionName.TPP_NOT_ONBOARDED, ExceptionMessage.TPP_NOT_FOUND)))
         .flatMap(tpp -> {
           tpp.setWhitelistRecipient(recipientIds != null ? new ArrayList<>(new HashSet<>(recipientIds)) : new ArrayList<>());
-          tpp.setLastUpdateDate(LocalDateTime.now());
+          tpp.setLastUpdateDate(Instant.now().truncatedTo(ChronoUnit.MILLIS));
 
           return tppRepository.save(tpp)
               .flatMap(savedTpp -> tppMapService.addToMap(savedTpp).thenReturn(savedTpp))
