@@ -37,7 +37,7 @@ public class TppConstants {
 
 
         public static final String RECIPIENT_NOT_FOUND = "RECIPIENT_NOT_FOUND";
-        public static final String RECIPIENT_ALREADY_IN_WHITELIST = "RECIPIENT_ALREADY_IN_WHITELIST";
+        public static final String RECIPIENT_ALREADY_IN_WHITELIST = "RecipientId already exists in whitelist";
 
         public static final String GENERIC_ERROR = "GENERIC_ERROR";
         public static final String INVALID_SEARCH_FIELD = "One or more requested 'fields' are not allowed for search projection";
