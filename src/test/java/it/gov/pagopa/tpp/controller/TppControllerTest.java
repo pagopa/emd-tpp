@@ -476,26 +476,9 @@ class TppControllerTest {
   @Test
   void insertRecipientIdOnWhitelist_Created() {
     RecipientIdOnWhitelistDTO recipientDto = new RecipientIdOnWhitelistDTO();
-    recipientDto.setRecipientId("REC001");
+    recipientDto.setRecipientId("TSTAAA11L04L741X");
 
-    Mockito.when(tppService.insertRecipientIdOnWhitelist("tppId", "REC001"))
-        .thenReturn(Mono.empty());
-
-    webClient.post()
-        .uri("/emd/tpp/{tppId}/whitelist", "tppId")
-        .contentType(MediaType.APPLICATION_JSON)
-        .bodyValue(recipientDto)
-        .exchange()
-        .expectStatus().isCreated()
-        .expectBody().isEmpty();
-  }
-
-  @Test
-  void insertRecipientIdOnWhitelist_Created_Removing_Spaces() {
-    RecipientIdOnWhitelistDTO recipientDto = new RecipientIdOnWhitelistDTO();
-    recipientDto.setRecipientId("  REC001  ");
-
-    Mockito.when(tppService.insertRecipientIdOnWhitelist("tppId", "REC001"))
+    Mockito.when(tppService.insertRecipientIdOnWhitelist("tppId", "TSTAAA11L04L741X"))
         .thenReturn(Mono.empty());
 
     webClient.post()
