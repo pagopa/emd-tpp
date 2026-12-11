@@ -712,8 +712,8 @@ public class TppServiceImpl implements TppService {
 
           if (whitelist.contains(recipientId)) {
             return Mono.error(exceptionMap.throwException(
-                ExceptionName.RECIPIENT_ALREADY_PRESENT,
-                ExceptionMessage.RECIPIENT_ALREADY_PRESENT));
+                ExceptionName.RECIPIENT_ALREADY_IN_WHITELIST,
+                ExceptionMessage.RECIPIENT_ALREADY_IN_WHITELIST));
           }
 
           whitelist.add(recipientId);

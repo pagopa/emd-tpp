@@ -982,7 +982,7 @@ class TppServiceTest {
         StepVerifier.create(tppService.insertRecipientIdOnWhitelist(mockTpp.getTppId(), existingRecipient))
             .expectErrorMatches(throwable ->
                 throwable instanceof ClientExceptionWithBody &&
-                    ((ClientExceptionWithBody) throwable).getCode().equals("RECIPIENT_ALREADY_PRESENT"))
+                    ((ClientExceptionWithBody) throwable).getCode().equals("RECIPIENT_ALREADY_IN_WHITELIST"))
             .verify();
     }
 

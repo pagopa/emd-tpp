@@ -189,7 +189,7 @@ public interface TppService {
      * @param recipientId the recipientId to add
      * @return a {@link Mono} that completes empty when the insertion is successful
      * @throws TPP_NOT_ONBOARDED         if the TPP does not exist
-     * @throws RECIPIENT_ALREADY_PRESENT if the recipientId is already in the whitelist
+     * @throws RECIPIENT_ALREADY_IN_WHITELIST if the recipientId is already in the whitelist
      */
     Mono<TppDTO> insertRecipientIdOnWhitelist(String tppId, String recipientId);
 
