@@ -5,7 +5,7 @@ import jakarta.validation.ConstraintValidatorContext;
 import java.util.regex.Pattern;
 
 public class NotBlankUnicodeValidator implements ConstraintValidator<NotBlankUnicode, String> {
-  private static final Pattern BLANK_PATTERN = Pattern.compile("^[\\s\\u00A0\\u200B\\u2000-\\u200A\\u202F\\u205F\\u3000]+$");
+  private static final Pattern BLANK_PATTERN = Pattern.compile("^[\\p{javaWhitespace}\\s\\u00A0\\u200B\\u2000-\\u200A\\u202F\\u205F\\u3000]+$");
 
   @Override
   public boolean isValid(String value, ConstraintValidatorContext ctx) {
