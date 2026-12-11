@@ -22,6 +22,8 @@ import it.gov.pagopa.tpp.service.TppServiceImpl;
 import java.util.Map;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webflux.test.autoconfigure.WebFluxTest;
@@ -37,6 +39,7 @@ import java.util.List;
 
 import static it.gov.pagopa.tpp.utils.TestUtils.*;
 import static org.mockito.ArgumentMatchers.*;
+import static org.assertj.core.api.Assertions.assertThat;
 
 @WebFluxTest(TppControllerImpl.class)
 @ContextConfiguration(classes = {
@@ -507,6 +510,83 @@ class TppControllerTest {
         .expectBody().isEmpty();
   }
 
+  @ParameterizedTest
+  @ValueSource(ints = {1, 100})
+  void insertRecipientIdOnWhitelist_ValidSize_Ok(int length) {
+    String recipientId = "a".repeat(length);
+    RecipientIdOnWhitelistDTO recipientDto = new RecipientIdOnWhitelistDTO();
+    recipientDto.setRecipientId(recipientId);
+
+    Mockito.when(tppService.insertRecipientIdOnWhitelist(eq("tppId"), anyString()))
+        .thenReturn(Mono.empty());
+
+    webClient.post()
+        .uri("/emd/tpp/{tppId}/whitelist", "tppId")
+        .contentType(MediaType.APPLICATION_JSON)
+        .bodyValue(recipientDto)
+        .exchange()
+        .expectStatus().is2xxSuccessful();
+
+    Mockito.verify(tppService).insertRecipientIdOnWhitelist("tppId", recipientId);
+  }
+
+
+  @Test
+  void insertRecipientIdOnWhitelist_Empty_BadRequest() {
+    RecipientIdOnWhitelistDTO recipientDto = new RecipientIdOnWhitelistDTO();
+    recipientDto.setRecipientId("");
+
+    webClient.post()
+        .uri("/emd/tpp/{tppId}/whitelist", "tppId")
+        .contentType(MediaType.APPLICATION_JSON)
+        .bodyValue(recipientDto)
+        .exchange()
+        .expectStatus().isBadRequest()
+        .expectBody()
+        .jsonPath("$.code").isEqualTo("TPP_BAD_REQUEST")
+        .jsonPath("$.message").value(String.class, message ->
+            assertThat(message).contains(
+                "[recipientId]: recipientId must not be blank",
+                "[recipientId]: The recipientId field must be between 1 and 100"));
+
+    Mockito.verifyNoInteractions(tppService);
+  }
+
+  @Test
+  void insertRecipientIdOnWhitelist_Null_BadRequest() {
+    RecipientIdOnWhitelistDTO recipientDto = new RecipientIdOnWhitelistDTO();
+    recipientDto.setRecipientId(null);
+
+    webClient.post()
+        .uri("/emd/tpp/{tppId}/whitelist", "tppId")
+        .contentType(MediaType.APPLICATION_JSON)
+        .bodyValue(recipientDto)
+        .exchange()
+        .expectStatus().isBadRequest()
+        .expectBody()
+        .jsonPath("$.code").isEqualTo("TPP_BAD_REQUEST")
+        .jsonPath("$.message").isEqualTo("[recipientId]: recipientId must not be blank");
+
+  }
+
+  @Test
+  void insertRecipientIdOnWhitelist_TooLong_BadRequest() {
+    RecipientIdOnWhitelistDTO recipientDto = new RecipientIdOnWhitelistDTO();
+    recipientDto.setRecipientId("a".repeat(101));
+
+    webClient.post()
+        .uri("/emd/tpp/{tppId}/whitelist", "tppId")
+        .contentType(MediaType.APPLICATION_JSON)
+        .bodyValue(recipientDto)
+        .exchange()
+        .expectStatus().isBadRequest()
+        .expectBody()
+        .jsonPath("$.code").isEqualTo("TPP_BAD_REQUEST")
+        .jsonPath("$.message")
+        .isEqualTo("[recipientId]: The recipientId field must be between 1 and 100");
+
+    Mockito.verifyNoInteractions(tppService);
+  }
 
   @Test
   void removeRecipientIdOnWhitelist_NoContent() {
