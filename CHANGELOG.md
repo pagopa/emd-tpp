@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.10.5](https://github.com/pagopa/emd-tpp/compare/v1.10.4...v1.10.5) (2026-12-15)
+
+
+### Bug Fixes
+
+* [MMC-1169] Add validation of recipient id on post whitelist ([#163](https://github.com/pagopa/emd-tpp/issues/163)) ([53a5a6b](https://github.com/pagopa/emd-tpp/commit/53a5a6b1bf9880d7bc4d9874bcebe469992deab5))
+* **deps:** bump the non-major-updates group across 1 directory with 12 updates ([#143](https://github.com/pagopa/emd-tpp/issues/143)) ([3df5306](https://github.com/pagopa/emd-tpp/commit/3df5306a52aaa31311a1bd509572269653697980))
+
 ## [1.10.4](https://github.com/pagopa/emd-tpp/compare/v1.10.3...v1.10.4) (2026-12-09)
 
 
