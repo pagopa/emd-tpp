@@ -47,7 +47,7 @@ public class ExceptionMap {
      *   <li>TPP_NOT_ONBOARDED - HTTP 404 with NOT_FOUND status for missing TPPs</li>
      *   <li>TPP_ALREADY_ONBOARDED - HTTP 403 with FORBIDDEN status for duplicate onboarding</li>
      *   <li>RECIPIENT_NOT_FOUND - HTTP 404 with NOT_FOUND status for missing recipient</li>
-     *   <li>RECIPIENT_ALREADY_PRESENT - HTTP 409 with CONFLICT status for recipient already present</li>
+     *   <li>RECIPIENT_ALREADY_IN_WHITELIST - HTTP 409 with CONFLICT status for recipient already present</li>
      * </ul>
      */
     public ExceptionMap() {
@@ -75,10 +75,10 @@ public class ExceptionMap {
             )
         );
 
-        exceptions.put(ExceptionName.RECIPIENT_ALREADY_PRESENT, message ->
+        exceptions.put(ExceptionName.RECIPIENT_ALREADY_IN_WHITELIST, message ->
             new ClientExceptionWithBody(
                 HttpStatus.CONFLICT,
-                ExceptionCode.RECIPIENT_ALREADY_PRESENT,
+                ExceptionCode.RECIPIENT_ALREADY_IN_WHITELIST,
                 message
             )
         );
